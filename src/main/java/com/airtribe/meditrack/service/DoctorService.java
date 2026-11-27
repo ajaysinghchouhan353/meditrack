@@ -4,6 +4,7 @@ import com.airtribe.meditrack.entity.Doctor;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.constants.Specialization;
 import com.airtribe.meditrack.util.DataStore;
+import com.airtribe.meditrack.util.EntityComparators;
 import com.airtribe.meditrack.util.IdGenerator;
 import com.airtribe.meditrack.util.Validator;
 import org.slf4j.Logger;
@@ -62,7 +63,9 @@ public class DoctorService {
      * @return list of all doctors
      */
     public List<Doctor> getAllDoctors() {
-        return doctorStore.getAll();
+        return doctorStore.getAll().stream()
+                .sorted(EntityComparators.DOCTORS_BY_NAME)
+                .toList();
     }
 
     /**
@@ -72,7 +75,9 @@ public class DoctorService {
      */
     public List<Doctor> getDoctorsBySpecialty(String specialty) {
         Specialization spec = Specialization.fromName(specialty);
-        return doctorStore.filter(doctor -> doctor.getSpecialty() == spec);
+        return doctorStore.filter(doctor -> doctor.getSpecialty() == spec).stream()
+                .sorted(EntityComparators.DOCTORS_BY_NAME)
+                .toList();
     }
 
     /**
@@ -90,8 +95,12 @@ public class DoctorService {
      * @return true if updated, false otherwise
      */
     public boolean updateDoctor(String doctorId, Doctor doctor) throws InvalidDataException {
+        Validator.validateOrThrow(doctor != null, "Doctor cannot be null");
+        Validator.validateOrThrow(doctor.getSpecialty() != null, "Doctor specialty cannot be null");
         validateDoctorData(doctor.getName(), doctor.getEmail(), doctor.getPhoneNumber(),
             doctor.getSpecialty().getName(), doctor.getLicenseNumber(), doctor.getYearsOfExperience());
+        Validator.validateOrThrow(doctor.getId().equals(doctorId),
+                "Updated doctor ID must match the requested ID");
         return doctorStore.update(doctorId, doctor);
     }
 
@@ -146,6 +155,11 @@ public class DoctorService {
         Validator.validateOrThrow(Validator.isValidPhoneNumber(phoneNumber), 
                 "Invalid phone number format");
         Validator.validateOrThrow(Validator.isNotEmpty(specialty), "Specialty cannot be empty");
+        try {
+            Specialization.fromName(specialty);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidDataException(exception.getMessage(), exception);
+        }
         Validator.validateOrThrow(Validator.isNotEmpty(licenseNumber), "License number cannot be empty");
         Validator.validateOrThrow(yearsOfExperience >= 0, "Years of experience cannot be negative");
     }

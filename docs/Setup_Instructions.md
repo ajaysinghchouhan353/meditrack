@@ -184,8 +184,6 @@ cd ~/Projects
 
 ### 2. Clone Repository
 
-Replace `yourusername` with your GitHub account or use the repository URL used in this workspace:
-
 ```bash
 git clone https://github.com/ajaysinghchouhan353/meditrack.git
 cd meditrack
@@ -202,7 +200,7 @@ dir /a          # Windows (shows hidden files)
 
 # Expected top-level files and folders:
 # ├── src/
-# ├── docs/        (essential docs retained: Setup_Instructions.md, Design_Decisions.md)
+# ├── docs/        (Setup_Instructions.md, JVM_Report.md, Design_Decisions.md)
 # ├── pom.xml
 # ├── README.md
 # └── .gitignore
@@ -261,19 +259,19 @@ This project includes two demo entrypoints for quick verification:
 ### Run Quick Demo
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.QuickDemo"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.QuickDemo"
 ```
 
 ### Run Comprehensive Demo
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.DemoRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.DemoRunner"
 ```
 
 ### Run Interactive Application (Main)
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main"
 ```
 
 Pass runtime args to `Main` as needed:
@@ -281,13 +279,13 @@ Pass runtime args to `Main` as needed:
 - Load saved data on startup:
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main" -Dexec.args="--loadData"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main" "-Dexec.args=--loadData"
 ```
 
 - Start in demo mode:
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main" -Dexec.args="--demo"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main" "-Dexec.args=--demo"
 ```
 
 ### Build and Run JAR
@@ -313,7 +311,7 @@ java -jar target/meditrack-1.0.0-jar-with-dependencies.jar
 ### Run Manual Test Suite
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.test.TestRunner"
 ```
 
 **Expected Output:**
@@ -329,17 +327,19 @@ mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
 =====================================
   TEST SUMMARY
 =====================================
-Total Tests: 18
-Passed: 18
+Total Tests: 26
+Passed: 26
 Failed: 0
 Success Rate: 100%
 ```
 
-### Run JUnit Tests (if available)
+### Maven test lifecycle
 
 ```bash
 mvn test
 ```
+
+The project uses the manual `TestRunner` above rather than JUnit test classes. `mvn test` compiles the project and runs any automated tests that may be added later; run `TestRunner` explicitly to execute the current manual suite.
 
 ---
 
@@ -376,7 +376,7 @@ mvn test
 
 4. Run Application:
    - Press `Ctrl+Shift+D` → Choose Java
-   - Or use: `mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main"`
+   - Or use: `mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main"`
 
    **Note:** Interfaces package was consolidated to `com.airtribe.meditrack.interfaces`. If you modified package names locally, re-import the project in your IDE.
 
@@ -487,11 +487,11 @@ mvn clean compile
 
 echo ""
 echo "Run Application:"
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main"
 
 echo ""
 echo "Run Tests:"
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.test.TestRunner"
 ```
 
 ---
@@ -509,11 +509,20 @@ mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
 
 - 📚 Documentation: See `docs/` folder
 - 🐛 Issues: Check GitHub Issues
-- 💬 Discussion: Create GitHub Discussion
-- 📧 Email: your.email@example.com
+- 💬 Discussion: Use the repository's GitHub Discussions if enabled
+- 🐛 Issues: https://github.com/ajaysinghchouhan353/meditrack/issues
 
 ---
 
-**Setup Date:** March 5, 2026  
-**Last Updated:** March 5, 2026  
-**Status:** ✅ Ready for Development
+## Setup Screenshot Evidence
+
+The assignment requests screenshots of the setup. Capture these from the mentee's actual machine after completing the corresponding steps:
+
+1. `java -version` and `javac -version`
+2. `mvn -version`
+3. A successful `mvn test` build
+4. The manual runner's final test summary
+
+Save genuine screenshots under `docs/screenshots/` and link them here before submitting. Screenshots are intentionally not fabricated: their contents depend on the JDK, Maven installation, and host machine being assessed.
+
+**Last Updated:** November 27, 2026

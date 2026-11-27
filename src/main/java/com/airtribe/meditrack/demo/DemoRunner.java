@@ -635,9 +635,9 @@ public class DemoRunner {
         printInfo("  → Objects can be saved to binary files");
         
         printInfo("\n10.3 Thread-Safe Data Storage");
-        printInfo("  ✓ DataStore uses ConcurrentHashMap");
-        printInfo("  ✓ Synchronized access in service layers");
-        printInfo("  → Safe for multi-threaded environments");
+        printInfo("  ✓ DataStore guards its ordered list and ID index with a lock");
+        printInfo("  ✓ Collection reads return snapshots");
+        printInfo("  → Callers must coordinate concurrent mutation of entity objects");
     }
 
     /**

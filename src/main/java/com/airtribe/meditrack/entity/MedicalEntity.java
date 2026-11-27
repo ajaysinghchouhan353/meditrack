@@ -2,6 +2,7 @@ package com.airtribe.meditrack.entity;
 
 import com.airtribe.meditrack.interfaces.Searchable;
 import java.io.Serializable;
+import java.util.Objects;
 
 /**
  * Abstract base class for all medical entities.
@@ -10,9 +11,9 @@ import java.io.Serializable;
 public abstract class MedicalEntity implements Searchable, Serializable {
     private static final long serialVersionUID = 1L;
 
-    protected String id;
-    protected long createdTimestamp;
-    protected long lastModifiedTimestamp;
+    private final String id;
+    private final long createdTimestamp;
+    private long lastModifiedTimestamp;
 
     /**
      * Constructor for MedicalEntity.
@@ -27,11 +28,6 @@ public abstract class MedicalEntity implements Searchable, Serializable {
     @Override
     public String getId() {
         return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-        this.lastModifiedTimestamp = System.currentTimeMillis();
     }
 
     /**
@@ -63,4 +59,21 @@ public abstract class MedicalEntity implements Searchable, Serializable {
      * @return a copy of this entity
      */
     public abstract Object clone() throws CloneNotSupportedException;
+
+    @Override
+    public final boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (other == null || getClass() != other.getClass()) {
+            return false;
+        }
+        MedicalEntity that = (MedicalEntity) other;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public final int hashCode() {
+        return Objects.hash(getClass(), id);
+    }
 }

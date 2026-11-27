@@ -13,6 +13,7 @@ import com.airtribe.meditrack.service.DoctorService;
 import com.airtribe.meditrack.service.NotificationService;
 import com.airtribe.meditrack.service.PatientService;
 import com.airtribe.meditrack.util.DataStore;
+import com.airtribe.meditrack.util.IdGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,6 +63,8 @@ public class Main {
 
         if (hasArgument(args, "--loadData")) {
             loadPersistedData(doctorStore, patientStore, appointmentStore, billStore);
+            IdGenerator.synchronizeCounters(
+                    doctorStore, patientStore, appointmentStore, billStore);
         }
 
         notificationService = new NotificationService();
@@ -157,6 +160,9 @@ public class Main {
 
         while (running) {
             printMainMenu();
+            if (!scanner.hasNextLine()) {
+                break;
+            }
             String choice = scanner.nextLine().trim();
 
             try {
@@ -212,7 +218,7 @@ public class Main {
     }
 
     private static void handleDoctors() throws InvalidDataException {
-        System.out.println("\nDoctor Menu: 1) Register 2) List 3) Search by ID 4) Search by Specialty");
+        System.out.println("\nDoctor Menu: 1) Register 2) List 3) Search by ID 4) Search by Specialty 5) Update 6) Delete");
         String choice = scanner.nextLine().trim();
 
         switch (choice) {
@@ -265,13 +271,54 @@ public class Main {
                     matchingDoctors.forEach(foundDoctor -> logger.info("Doctor found: " + foundDoctor));
                 }
                 break;
+            case "5":
+                System.out.print("Doctor ID to update: ");
+                String updateDoctorId = scanner.nextLine().trim();
+                Optional<Doctor> existingDoctor = doctorService.getDoctorById(updateDoctorId);
+                if (existingDoctor.isEmpty()) {
+                    logger.warn("Doctor not found for ID: " + updateDoctorId);
+                    break;
+                }
+                Doctor currentDoctor = existingDoctor.get();
+                System.out.println("Leave a field blank to keep its current value.");
+                String updatedDoctorName = readOrKeep("Name", currentDoctor.getName());
+                String updatedDoctorEmail = readOrKeep("Email", currentDoctor.getEmail());
+                String updatedDoctorPhone = readOrKeep("Phone", currentDoctor.getPhoneNumber());
+                String updatedDoctorAddress = readOrKeep("Address", currentDoctor.getAddress());
+                String updatedDoctorSpecialty = readOrKeep(
+                        "Specialty", currentDoctor.getSpecialty().getName());
+                String updatedDoctorLicense = readOrKeep(
+                        "License Number", currentDoctor.getLicenseNumber());
+                String experienceInput = readOrKeep(
+                        "Years of Experience", Integer.toString(currentDoctor.getYearsOfExperience()));
+                int updatedExperience = Integer.parseInt(experienceInput);
+                Doctor updatedDoctor = new Doctor(
+                        currentDoctor.getId(), updatedDoctorName, updatedDoctorEmail,
+                        updatedDoctorPhone, updatedDoctorAddress, updatedDoctorSpecialty,
+                        updatedDoctorLicense, updatedExperience);
+                updatedDoctor.setAvailable(currentDoctor.isAvailable());
+                if (doctorService.updateDoctor(updateDoctorId, updatedDoctor)) {
+                    logger.info("Doctor updated: " + updateDoctorId);
+                } else {
+                    logger.warn("Doctor update failed: " + updateDoctorId);
+                }
+                break;
+            case "6":
+                System.out.print("Doctor ID to delete: ");
+                String deleteDoctorId = scanner.nextLine().trim();
+                if (doctorService.deleteDoctor(deleteDoctorId)) {
+                    logger.info("Doctor deleted: " + deleteDoctorId);
+                } else {
+                    logger.warn("Doctor not found for ID: " + deleteDoctorId);
+                }
+                break;
             default:
                 logger.warn("Invalid doctor menu option: " + choice);
         }
     }
 
     private static void handlePatients() throws InvalidDataException {
-        System.out.println("\nPatient Menu: 1) Register 2) List 3) Search by ID 4) Search by Name 5) Search by Age");
+        System.out.println("\nPatient Menu: 1) Register 2) List 3) Search by ID 4) Search by Name 5) Search by Age 6) Update 7) Delete");
         String choice = scanner.nextLine().trim();
 
         switch (choice) {
@@ -332,6 +379,44 @@ public class Main {
                     logger.warn("No patients found for age: " + age);
                 } else {
                     matchingPatientsByAge.forEach(foundPatient -> logger.info("Patient found: " + foundPatient));
+                }
+                break;
+            case "6":
+                System.out.print("Patient ID to update: ");
+                String updatePatientId = scanner.nextLine().trim();
+                Optional<Patient> existingPatient = patientService.getPatientById(updatePatientId);
+                if (existingPatient.isEmpty()) {
+                    logger.warn("Patient not found for ID: " + updatePatientId);
+                    break;
+                }
+                Patient currentPatient = existingPatient.get();
+                System.out.println("Leave a field blank to keep its current value.");
+                String updatedPatientName = readOrKeep("Name", currentPatient.getName());
+                String updatedPatientEmail = readOrKeep("Email", currentPatient.getEmail());
+                String updatedPatientPhone = readOrKeep("Phone", currentPatient.getPhoneNumber());
+                String updatedPatientAddress = readOrKeep("Address", currentPatient.getAddress());
+                String dobInput = readOrKeep("DOB (YYYY-MM-DD)", currentPatient.getDateOfBirth().toString());
+                LocalDate updatedDob = LocalDate.parse(dobInput);
+                String updatedGender = readOrKeep("Gender", currentPatient.getGender());
+                String updatedBloodGroup = readOrKeep("Blood Group", currentPatient.getBloodGroup());
+                Patient updatedPatient = new Patient(
+                        currentPatient.getId(), updatedPatientName, updatedPatientEmail,
+                        updatedPatientPhone, updatedPatientAddress, updatedDob,
+                        updatedGender, updatedBloodGroup);
+                updatedPatient.setMedicalHistory(currentPatient.getMedicalHistory());
+                if (patientService.updatePatient(updatePatientId, updatedPatient)) {
+                    logger.info("Patient updated: " + updatePatientId);
+                } else {
+                    logger.warn("Patient update failed: " + updatePatientId);
+                }
+                break;
+            case "7":
+                System.out.print("Patient ID to delete: ");
+                String deletePatientId = scanner.nextLine().trim();
+                if (patientService.deletePatient(deletePatientId)) {
+                    logger.info("Patient deleted: " + deletePatientId);
+                } else {
+                    logger.warn("Patient not found for ID: " + deletePatientId);
                 }
                 break;
             default:
@@ -413,6 +498,7 @@ public class Main {
                 } else {
                     bills.forEach(bl -> logger.info("Bill: " + bl));
                 }
+
                 break;
             case "3":
                 System.out.print("Bill ID: ");
@@ -436,6 +522,12 @@ public class Main {
             default:
                 logger.warn("Invalid billing menu option: " + choice);
         }
+    }
+
+    private static String readOrKeep(String label, String currentValue) {
+        System.out.print(label + " [" + currentValue + "]: ");
+        String entered = scanner.nextLine().trim();
+        return entered.isEmpty() ? currentValue : entered;
     }
 
     private static void runDemo() {

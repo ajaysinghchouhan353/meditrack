@@ -14,4 +14,8 @@ public interface Payable {
      * Mark the bill as paid.
      */
     void markAsPaid();
+
+    default boolean hasAmountDue() {
+        return getAmount() > 0.0;
+    }
 }

@@ -35,15 +35,18 @@ public enum AppointmentStatus {
     /**
      * Get enum value from string code.
      * @param code the code
-     * @return AppointmentStatus enum or null
+     * @return the matching appointment status
      */
     public static AppointmentStatus fromCode(String code) {
+        if (code == null) {
+            throw new IllegalArgumentException("Appointment status cannot be null");
+        }
         for (AppointmentStatus status : AppointmentStatus.values()) {
-            if (status.code.equalsIgnoreCase(code)) {
+            if (status.code.equalsIgnoreCase(code.trim())) {
                 return status;
             }
         }
-        return PENDING;
+        throw new IllegalArgumentException("Unknown appointment status: " + code);
     }
 
     @Override

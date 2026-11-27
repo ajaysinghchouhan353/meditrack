@@ -1,5 +1,8 @@
 package com.airtribe.meditrack.util;
 
+import com.airtribe.meditrack.interfaces.Searchable;
+
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -45,6 +48,42 @@ public class IdGenerator {
      */
     public static String generateBillId() {
         return "BILL" + BILL_ID_COUNTER.getAndIncrement();
+    }
+
+    public static void synchronizeCounters(Iterable<? extends Searchable> doctors,
+                                           Iterable<? extends Searchable> patients,
+                                           Iterable<? extends Searchable> appointments,
+                                           Iterable<? extends Searchable> bills) {
+        synchronizeCounter(DOCTOR_ID_COUNTER, doctors, "DOC");
+        synchronizeCounter(PATIENT_ID_COUNTER, patients, "PAT");
+        synchronizeCounter(APPOINTMENT_ID_COUNTER, appointments, "APT");
+        synchronizeCounter(BILL_ID_COUNTER, bills, "BILL");
+    }
+
+    private static void synchronizeCounter(AtomicLong counter,
+                                           Iterable<? extends Searchable> entities,
+                                           String prefix) {
+        Objects.requireNonNull(entities, "entities");
+        long next = counter.get();
+        for (Searchable entity : entities) {
+            String id = entity.getId();
+            if (id != null && id.startsWith(prefix)) {
+                String suffix = id.substring(prefix.length());
+                if (suffix.isEmpty() || !suffix.chars().allMatch(Character::isDigit)) {
+                    continue;
+                }
+                try {
+                    long value = Long.parseLong(suffix);
+                    if (value == Long.MAX_VALUE) {
+                        throw new IllegalArgumentException("ID counter exhausted for prefix " + prefix);
+                    }
+                    next = Math.max(next, value + 1);
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException("Invalid persisted ID: " + id, exception);
+                }
+            }
+        }
+        counter.accumulateAndGet(next, Math::max);
     }
 
     /**

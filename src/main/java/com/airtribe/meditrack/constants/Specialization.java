@@ -38,15 +38,18 @@ public enum Specialization {
     /**
      * Get enum value from string name.
      * @param name the specialization name
-     * @return Specialization enum or GENERAL as default
+     * @return the matching specialization
      */
     public static Specialization fromName(String name) {
+        if (name == null) {
+            throw new IllegalArgumentException("Specialization cannot be null");
+        }
         for (Specialization spec : Specialization.values()) {
-            if (spec.name.equalsIgnoreCase(name)) {
+            if (spec.name.equalsIgnoreCase(name.trim()) || spec.name().equalsIgnoreCase(name.trim())) {
                 return spec;
             }
         }
-        return GENERAL;
+        throw new IllegalArgumentException("Unknown specialization: " + name);
     }
 
     @Override

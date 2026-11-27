@@ -5,6 +5,7 @@ import com.airtribe.meditrack.exception.AppointmentNotFoundException;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.DataStore;
 import com.airtribe.meditrack.util.DateUtil;
+import com.airtribe.meditrack.util.EntityComparators;
 import com.airtribe.meditrack.util.IdGenerator;
 import com.airtribe.meditrack.util.Validator;
 import com.airtribe.meditrack.constants.AppointmentStatus;
@@ -102,7 +103,9 @@ public class AppointmentService {
      * @return list of appointments for the doctor
      */
     public List<Appointment> getAppointmentsByDoctor(String doctorId) {
-        return appointmentStore.filter(apt -> apt.getDoctorId().equals(doctorId));
+        return appointmentStore.filter(apt -> apt.getDoctorId().equals(doctorId)).stream()
+                .sorted(EntityComparators.APPOINTMENTS_BY_TIME)
+                .toList();
     }
 
     /**
@@ -111,7 +114,9 @@ public class AppointmentService {
      * @return list of appointments for the patient
      */
     public List<Appointment> getAppointmentsByPatient(String patientId) {
-        return appointmentStore.filter(apt -> apt.getPatientId().equals(patientId));
+        return appointmentStore.filter(apt -> apt.getPatientId().equals(patientId)).stream()
+                .sorted(EntityComparators.APPOINTMENTS_BY_TIME)
+                .toList();
     }
 
     /**

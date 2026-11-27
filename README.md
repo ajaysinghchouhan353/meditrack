@@ -1,16 +1,13 @@
 # MediTrack — Clinic & Appointment Management System
 
-> A professional-grade **Clinic & Appointment Management System** demonstrating enterprise Java architecture, advanced OOP principles, design patterns, and modern Java 17 features.
+> An educational **Clinic & Appointment Management System** demonstrating Java 17 fundamentals, OOP, collections, persistence, and design patterns.
 
-**Version**: 1.0.0 | **Java**: 17 LTS | **Status**: ✅ Production Ready | **Last Updated**: June 6, 2026
+**Version**: 1.0.0 | **Java**: 17 LTS | **Status**: Educational project; not for real patient data | **Last Updated**: November 27, 2026
 
----
+## 📝 Release Notes (November 27, 2026)
 
-## 📝 Release Notes (June 6, 2026)
-
-- Version `1.0.0` release: core functionality implemented and verified.
-- Major updates: consolidated interface package (`com.airtribe.meditrack.interfaces`), added comprehensive demos, improved persistence and reporting.
--- Demo output: run `com.airtribe.meditrack.demo.DemoRunner` locally to capture demo output (not included in repository).
+- Added safe ID restoration after `--loadData`, synchronized indexed storage, escaped CSV import/export, and doctor/patient update and delete menu operations.
+- Added manual regression cases for CSV round-trips, store concurrency, ID restoration, and immutable bill summaries.
 
 
 ## 📋 Table of Contents
@@ -23,7 +20,6 @@
 - [Architecture](#architecture)
 - [Design Patterns](#design-patterns)
 - [Documentation](#documentation)
-- [Requirements Coverage](#requirements-coverage)
 - [Testing](#testing)
 - [Contributing](#contributing)
 
@@ -31,13 +27,12 @@
 
 ## 🎯 Overview
 
-MediTrack is a **comprehensive healthcare management system** built with Java 17 that demonstrates:
+MediTrack is an **educational console application** built with Java 17 that demonstrates:
 - ✅ Strong OOP design with 4 pillars (Encapsulation, Inheritance, Polymorphism, Abstraction)
-- ✅ SOLID principles applied throughout the codebase
-- ✅ 7+ enterprise design patterns (Singleton, Factory, Strategy, Observer, Template Method, Repository, Service Layer)
+- ✅ Layered services with Singleton, Factory, Strategy, Observer, and Template Method examples
 - ✅ Modern Java features (Streams, Lambdas, Generics, Enums)
 - ✅ Type-safe implementations with comprehensive exception handling
-- ✅ Production-ready code with 2,500+ lines across 35+ classes
+- ✅ Manual regression harness and documented build/run steps
 
 **Manages**:
 - 👨‍⚕️ **Doctors** - Healthcare professionals with specialties and credentials
@@ -61,14 +56,15 @@ MediTrack is a **comprehensive healthcare management system** built with Java 17
 | 🔔 **Notifications** | Observer pattern for appointment events |
 
 ### 🚀 Technical Highlights
-- **Java 17 LTS** with latest language features (records, sealed classes ready)
+- **Java 17 LTS** with records, streams, and lambdas
 - **OOP Excellence**: Inheritance, polymorphism, encapsulation, abstraction
 - **Type Safety**: Generics, enums (AppointmentStatus, Specialization), bounded types
-- **Concurrency**: Thread-safe collections, synchronized blocks, TimerTask
+- **Concurrency**: synchronized DataStore operations, snapshot iterators, AtomicLong, and TimerTask
 - **Functional Programming**: Streams API, lambda expressions, method references
-- **Design Patterns**: 7 enterprise patterns implemented
+- **Design Patterns**: Singleton, Factory, Strategy, Observer, and Template Method examples
+- **Singleton Variants**: eager `EagerAppConfig` and lazy, thread-safe `AppConfig`
 - **Exception Handling**: Custom exceptions with proper hierarchy
-- **Code Quality**: 35+ classes, comprehensive JavaDocs, 0 compile errors
+- **Code Quality**: Maven build and manual regression harness
 
 ---
 
@@ -89,29 +85,29 @@ mvn --version
 
 ```bash
 # 1. Clone and navigate
-git clone https://github.com/yourusername/meditrack.git
+git clone https://github.com/ajaysinghchouhan353/meditrack.git
 cd meditrack
 
 # 2. Build the project
 mvn clean install
 
 # 3. Run Quick Demo (Recommended for first-time users!)
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.QuickDemo"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.QuickDemo"
 
 # 4. Run Comprehensive Demo (All features)
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.DemoRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.DemoRunner"
 
 # 5. Run interactive menu
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main"
 
 # 6. Load saved data on startup
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main" -Dexec.args="--loadData"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main" "-Dexec.args=--loadData"
 
 # 7. Or run with demo mode
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.Main" -Dexec.args="--demo"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.Main" "-Dexec.args=--demo"
 
 # 8. Run manual tests
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.test.TestRunner"
 ```
 
 ### Packaging (runnable fat JAR)
@@ -168,10 +164,10 @@ meditrack/ (Root)
 │   │   ├── DemoRunner.java                ├─ Comprehensive feature demo
 │   │   └── README.md                      └─ Demo documentation
 │   │
-│   ├── entity/                            ← Domain model classes (6 classes)
+│   ├── entity/                            ← Domain model classes
 │   │   ├── Person.java                    ┌─ Abstract base class
 │   │   ├── Doctor.java                    ├─ Specialization enum reference
-│   │   ├── Patient.java                   ├─ Cloneable with deep copy
+│   │   ├── Patient.java                   ├─ Cloneable with shallow/deep list copies
 │   │   ├── Appointment.java               ├─ Status enum, Cloneable
 │   │   ├── Bill.java                      ├─ Strategy pattern support
 │   │   └── BillSummary.java               └─ Immutable final class
@@ -184,16 +180,18 @@ meditrack/ (Root)
 │   │   ├── NotificationService.java       ├─ Observer pattern subject
 │   │   └── ConsoleNotificationListener.java└─ Observer pattern observer
 │   │
-│   ├── util/                              ← Utilities & helpers (9 classes)
-│   │   ├── DataStore.java                 ├─ Generic<T extends Searchable> repository
+│   ├── util/                              ← Utilities & helpers
+│   │   ├── DataStore.java                 ├─ Generic indexed store with snapshot iterators
 │   │   ├── Validator.java                 ├─ Input validation
 │   │   ├── DateUtil.java                  ├─ Date/time operations
 │   │   ├── IdGenerator.java               ├─ Unique ID creation (Doctor, Patient, etc.)
-│   │   ├── CSVUtil.java                   ├─ CSV read/write operations
+│   │   ├── CSVUtil.java                   ├─ Escaped CSV import/export
+│   │   ├── EntityComparators.java         ├─ Reusable entity sort orderings
+│   │   ├── EagerAppConfig.java            ├─ Eager Singleton example
 │   │   ├── AppConfig.java                 ├─ Singleton with double-checked locking
 │   │   ├── BillFactory.java               ├─ Factory pattern with enums
 │   │   ├── BillingStrategies.java         ├─ 4 concrete strategy implementations
-│   │   └── AIHelper.java                  └─ Optional AI features placeholder
+│   │   └── AIHelper.java                  └─ Rule-based recommendation helper
 │   │
 │   ├── interfaces/                        ← Contracts (4 interfaces)
 │   │   ├── Searchable.java                ├─ ID-based search contract
@@ -210,27 +208,20 @@ meditrack/ (Root)
 │   │   ├── AppointmentStatus.java         ├─ Enum: PENDING, CONFIRMED, COMPLETED, etc.
 │   │   └── Specialization.java            └─ Medical specialization enum
 │   │
-│   ├── enums/                             ← Type-safe enums
-│   │   └── (reserved for future enums)
-│   │
 │   └── test/                              ← Test suite (1 class)
-│       └── TestRunner.java                └─ Manual tests (18 test cases)
-│
-├── src/test/java/                         ← JUnit test directory (optional)
+│       └── TestRunner.java                └─ Manual regression harness
 │
 ├── docs/                                  ← Documentation
 │   ├── Setup_Instructions.md              ├─ Environment setup guide
-│   ├── JVM_Report.md                      ├─ JVM analysis & performance
+│   ├── JVM_Report.md                      ├─ JVM fundamentals
 │   ├── Design_Decisions.md                ├─ Architecture decisions
-│   ├── REQUIREMENTS_VERIFICATION.md       ├─ Requirements traceability
-│   ├── REQUIREMENTS_CHECKLIST.md          ├─ Quick validation checklist
-│   ├── RUNTIME_FIX_GUIDE.md               └─ Runtime troubleshooting
+│   └── PROJECT_SUMMARY.md                 └─ Project summary
 │
 ├── pom.xml                                ← Maven configuration
 ├── README.md                              ← This file
 └── .gitignore                             ← Git ignore rules
 
-Total: 35+ Java classes | ~2,500+ lines of code | 0 compile errors
+Total: Java 17 source | Maven build | Manual regression harness
 ```
 
 ---
@@ -390,7 +381,7 @@ reminderTimer.schedule(new TimerTask() { ... }, delay);
 
 | Pattern | Location | Purpose |
 |---------|----------|---------|
-| **Singleton** | `AppConfig.java` | Global configuration with lazy initialization |
+| **Singleton** | `EagerAppConfig.java`, `AppConfig.java` | Eager and lazy configuration initialization |
 | **Factory** | `BillFactory.java` | Create bills with appropriate strategies |
 | **Strategy** | `BillingStrategy.java` + 4 implementations | Multiple billing algorithms |
 | **Observer** | `NotificationService.java` | Notify listeners of appointment events |
@@ -402,24 +393,22 @@ reminderTimer.schedule(new TimerTask() { ... }, delay);
 
 ## 🧪 Testing
 
-- Automated tests (JUnit / Surefire):
+`mvn test` compiles the project; no JUnit test classes are currently registered. Run the manual harness explicitly:
 
 ```bash
-# Run the automated test suite
-mvn -q clean test
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.test.TestRunner"
 ```
 
-- Manual test harness (`TestRunner`):
+The manual harness currently contains 26 checks covering CRUD services, CSV round-trips, ID restoration, cloning, concurrent storage, singleton initialization, and bill snapshots. Sample output:
 
-```bash
-# Run the TestRunner via Maven exec (manual harness)
-mvn -Dexec.mainClass=com.airtribe.meditrack.test.TestRunner org.codehaus.mojo:exec-maven-plugin:3.1.0:java
-
-# Or run from the assembled fat JAR (recommended for repeatable runs)
-java -cp target/meditrack-1.0.0-jar-with-dependencies.jar com.airtribe.meditrack.test.TestRunner
+```text
+Total Tests: 26
+Passed: 26
+Failed: 0
+Success Rate: 100%
 ```
 
-- Current manual test results (last run): **18/18 passed**. The `TestRunner` file is `src/main/java/com/airtribe/meditrack/test/TestRunner.java`.
+Coverage includes doctor/patient CRUD, appointments, validation, CSV import/export, serialization, search, collection identity, cloning, and concurrent store writes.
 
 ---
 
@@ -551,7 +540,7 @@ MediTrack includes comprehensive demo files showcasing all features:
 **Perfect for first-time users** - A streamlined demonstration of the complete workflow.
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.QuickDemo"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.QuickDemo"
 ```
 
 **What it demonstrates:**
@@ -571,7 +560,7 @@ mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.QuickDemo"
 **For in-depth exploration** - Complete showcase of ALL MediTrack features.
 
 ```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.DemoRunner"
+mvn exec:java "-Dexec.mainClass=com.airtribe.meditrack.demo.DemoRunner"
 ```
 
 **What it demonstrates:**
@@ -582,7 +571,7 @@ mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.demo.DemoRunner"
 5. **Notification System**: Observer pattern in action
 6. **Advanced Search**: Multiple search criteria and filters
 7. **Enum Usage**: AppointmentStatus, Specialization enums
-8. **Design Patterns**: All 8+ patterns demonstrated
+8. **Design Patterns**: Singleton, Factory, Strategy, Observer, and Template Method examples
 9. **Exception Handling**: Custom exceptions in action
 10. **Data Persistence**: CSV export/import, serialization
 
@@ -605,27 +594,11 @@ This includes:
 
 ---
 
-## Testing
-
-Run the comprehensive test suite:
-```bash
-mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
-```
-
-**Test Coverage:**
-- ✓ Doctor registration and retrieval
-- ✓ Patient management
-- ✓ Appointment booking and cancellation
-- ✓ Data validation
-- ✓ ID generation
-- ✓ Date utilities
-- ✓ Search functionality
-
 ---
 
 ## Documentation Files
 
-- **[JVM_Report.md](docs/JVM_Report.md)** - JVM performance analysis and memory management
+- **[JVM_Report.md](docs/JVM_Report.md)** - Class loading, runtime areas, execution engine, JIT, and portability
 - **[Setup_Instructions.md](docs/Setup_Instructions.md)** - Detailed environment setup guide
 - **[Design_Decisions.md](docs/Design_Decisions.md)** - Architectural decisions and trade-offs
 
@@ -657,9 +630,8 @@ mvn exec:java -Dexec.mainClass="com.airtribe.meditrack.test.TestRunner"
 
 ## Author
 
-**Your Name**  
-Email: your.email@example.com  
-GitHub: [@yourusername](https://github.com/yourusername)
+**Ajay Singh Chouhan**
+GitHub: [@ajaysinghchouhan353](https://github.com/ajaysinghchouhan353)
 
 ---
 
@@ -672,12 +644,11 @@ This project is licensed under the MIT License - see [LICENSE](LICENSE) file for
 ## Support
 
 For questions, issues, or suggestions:
-- 📧 Email: your.email@example.com
-- 🐛 GitHub Issues: [Create an issue](https://github.com/yourusername/meditrack/issues)
+- 🐛 GitHub Issues: [Create an issue](https://github.com/ajaysinghchouhan353/meditrack/issues)
 - 📚 Documentation: [Full docs](docs/)
 
 ---
 
-**Last Updated:** March 5, 2026  
+**Last Updated:** November 27, 2026
 **Version:** 1.0.0  
-**Status:** ✅ Production Ready
+**Status:** Educational project; not for real patient data

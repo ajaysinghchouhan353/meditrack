@@ -10,8 +10,13 @@ import com.airtribe.meditrack.util.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * TestRunner for manual testing of MediTrack functionality.
@@ -30,6 +35,9 @@ public class TestRunner {
         initializeServices();
         runAllTests();
         printTestSummary();
+        if (failedTests > 0) {
+            System.exit(1);
+        }
     }
 
     private static void initializeServices() {
@@ -71,8 +79,16 @@ public class TestRunner {
 
         // Utility Tests
         testValidation();
-        testIdGenerator();
         testDateUtil();
+        testCsvRoundTrip();
+        testDataStoreIdentityAndIteration();
+        testDataStoreConcurrentAccess();
+        testCloneSemantics();
+        testPatientAndDoctorCrud();
+        testBillSummaryIsDefensive();
+        testBillSerializationKeepsStrategy();
+        testIdGenerator();
+        testSingletonInitialization();
     }
 
     private static void testDoctorRegistration() {
@@ -82,6 +98,206 @@ public class TestRunner {
                 "Test City", "General", "LIC100", 10
             );
             return doctor != null && doctor.getId().startsWith("DOC");
+        });
+    }
+
+    private static void testCsvRoundTrip() {
+        test("CSV round-trip with escaped fields", () -> {
+            Path directory = Files.createTempDirectory("meditrack-csv-test");
+            Path doctorFile = directory.resolve("doctors.csv");
+            Path patientFile = directory.resolve("patients.csv");
+            Path appointmentFile = directory.resolve("appointments.csv");
+            try {
+                Doctor doctor = new Doctor("DOC-C1", "Dr. Cardio, \"A\"", "doctor@example.com",
+                        "9876543210", "Address, Suite 2", "Cardiology", "LIC-C1", 8);
+                doctor.setAvailable(false);
+                Patient patient = new Patient("PAT-C1", "Patient, \"B\"", "patient@example.com",
+                        "9876543211", "Line one,\nLine two", LocalDate.of(1990, 1, 1),
+                        "Female", "O+");
+                patient.setMedicalHistory("History, with \"quotes\"\nand a second line");
+                patient.addMedicalHistoryEntry("Medication A, dosage 5");
+                patient.addMedicalHistoryEntry("Line two\nwith details");
+                Appointment appointment = new Appointment("APT-C1", doctor.getId(), patient.getId(),
+                        LocalDateTime.of(2026, 12, 1, 10, 30), "Reason, \"quoted\"\ncontinued");
+                appointment.addTag("follow-up, urgent");
+                appointment.addTag("tag with \"quotes\"");
+
+                CSVUtil.writeDoctorsToCSV(doctorFile.toString(), List.of(doctor));
+                CSVUtil.writePatientsToCSV(patientFile.toString(), List.of(patient));
+                CSVUtil.writeAppointmentsToCSV(appointmentFile.toString(), List.of(appointment));
+
+                Doctor importedDoctor = CSVUtil.readDoctorsFromCSV(doctorFile.toString()).get(0);
+                Patient importedPatient = CSVUtil.readPatientsFromCSV(patientFile.toString()).get(0);
+                Appointment importedAppointment =
+                        CSVUtil.readAppointmentsFromCSV(appointmentFile.toString()).get(0);
+                return importedDoctor.getName().equals(doctor.getName())
+                        && !importedDoctor.isAvailable()
+                        && importedPatient.getAddress().equals(patient.getAddress())
+                        && importedPatient.getMedicalHistory().equals(patient.getMedicalHistory())
+                        && importedPatient.getMedicalHistoryEntries().equals(patient.getMedicalHistoryEntries())
+                        && importedAppointment.getReason().equals(appointment.getReason())
+                        && importedAppointment.getTags().equals(appointment.getTags())
+                        && importedAppointment.getStatus() == appointment.getStatus();
+            } finally {
+                Files.deleteIfExists(doctorFile);
+                Files.deleteIfExists(patientFile);
+                Files.deleteIfExists(appointmentFile);
+                Files.deleteIfExists(directory);
+            }
+        });
+    }
+
+    private static void testDataStoreIdentityAndIteration() {
+        test("DataStore identity, uniqueness, iterator snapshot", () -> {
+            DataStore<Patient> store = new DataStore<>();
+            Patient first = new Patient("PAT-STORE-1", "First", "first@example.com",
+                    "9876543210", "Address", LocalDate.of(1990, 1, 1), "Female", "A+");
+            Patient sameIdentity = new Patient("PAT-STORE-1", "Different name", "other@example.com",
+                    "9876543211", "Other address", LocalDate.of(1991, 1, 1), "Male", "B+");
+            store.add(first);
+            boolean duplicateRejected = false;
+            try {
+                store.add(sameIdentity);
+            } catch (IllegalArgumentException expected) {
+                duplicateRejected = true;
+            }
+            boolean valueEquality = first.equals(sameIdentity)
+                    && first.hashCode() == sameIdentity.hashCode();
+            var iterator = store.iterator();
+            store.add(new Patient("PAT-STORE-2", "Second", "second@example.com",
+                    "9876543212", "Address", LocalDate.of(1992, 1, 1), "Male", "O+"));
+            int snapshotCount = 0;
+            while (iterator.hasNext()) {
+                iterator.next();
+                snapshotCount++;
+            }
+            return duplicateRejected && valueEquality && snapshotCount == 1
+                    && store.size() == 2 && first.hasId("PAT-STORE-1");
+        });
+    }
+
+    private static void testDataStoreConcurrentAccess() {
+        test("DataStore concurrent writes", () -> {
+            DataStore<Patient> store = new DataStore<>();
+            ExecutorService executor = Executors.newFixedThreadPool(4);
+            try {
+                List<Future<?>> tasks = new java.util.ArrayList<>();
+                for (int worker = 0; worker < 4; worker++) {
+                    final int workerId = worker;
+                    tasks.add(executor.submit(() -> {
+                        for (int index = 0; index < 100; index++) {
+                            String id = "PAT-" + workerId + "-" + index;
+                            store.add(new Patient(id, "Patient " + id, "p" + index + "@example.com",
+                                    "9876543210", "Address", LocalDate.of(1990, 1, 1),
+                                    "Female", "A+"));
+                            store.filter(patient -> patient.getName().startsWith("Patient "));
+                        }
+                    }));
+                }
+                for (Future<?> task : tasks) {
+                    task.get();
+                }
+                return store.size() == 400 && store.getAll().size() == 400;
+            } finally {
+                executor.shutdownNow();
+            }
+        });
+    }
+
+    private static void testPatientAndDoctorCrud() {
+        test("Patient and doctor CRUD", () -> {
+            Doctor doctor = doctorService.registerDoctor(
+                    "CRUD Doctor", "crud-doctor@example.com", "9876543200",
+                    "Clinic", "General", "LIC-CRUD", 4);
+            Doctor changedDoctor = new Doctor(
+                    doctor.getId(), "Updated Doctor", doctor.getEmail(), doctor.getPhoneNumber(),
+                    doctor.getAddress(), doctor.getSpecialty(), doctor.getLicenseNumber(),
+                    doctor.getYearsOfExperience());
+            boolean doctorUpdated = doctorService.updateDoctor(doctor.getId(), changedDoctor);
+            boolean doctorDeleted = doctorService.deleteDoctor(doctor.getId());
+
+            Patient patient = patientService.registerPatient(
+                    "CRUD Patient", "crud-patient@example.com", "9876543201",
+                    "Clinic", LocalDate.of(1990, 1, 1), "Female", "A+");
+            Patient changedPatient = new Patient(
+                    patient.getId(), "Updated Patient", patient.getEmail(), patient.getPhoneNumber(),
+                    patient.getAddress(), patient.getDateOfBirth(), patient.getGender(),
+                    patient.getBloodGroup());
+            boolean patientUpdated = patientService.updatePatient(patient.getId(), changedPatient);
+            boolean patientDeleted = patientService.deletePatient(patient.getId());
+
+            return doctorUpdated && doctorDeleted && patientUpdated && patientDeleted
+                    && doctorService.getDoctorById(doctor.getId()).isEmpty()
+                    && patientService.getPatientById(patient.getId()).isEmpty();
+        });
+    }
+
+    private static void testCloneSemantics() {
+        test("Patient and appointment shallow/deep copies", () -> {
+            Patient patient = new Patient("PAT-CLONE-1", "Clone Patient", "clone@example.com",
+                    "9876543210", "Address", LocalDate.of(1990, 1, 1), "Female", "O+");
+            patient.addMedicalHistoryEntry("Initial entry");
+            Patient shallowPatient = patient.shallowCopy();
+            Patient deepPatient = patient.clone();
+            patient.addMedicalHistoryEntry("Added after copy");
+
+            Appointment appointment = new Appointment("APT-CLONE-1", "DOC-CLONE-1",
+                    patient.getId(), LocalDateTime.of(2026, 12, 1, 11, 0), "Checkup");
+            appointment.addTag("initial");
+            Appointment shallowAppointment = appointment.shallowCopy();
+            Appointment deepAppointment = appointment.clone();
+            appointment.addTag("added after copy");
+
+            return shallowPatient.getMedicalHistoryEntries().size() == 2
+                    && deepPatient.getMedicalHistoryEntries().size() == 1
+                    && shallowAppointment.getTags().size() == 2
+                    && deepAppointment.getTags().size() == 1
+                    && Patient.deepCopy(patient).getMedicalHistoryEntries().size() == 2
+                    && Appointment.deepCopy(appointment).getTags().size() == 2;
+        });
+    }
+
+    private static void testBillSummaryIsDefensive() {
+        test("BillSummary immutable bill snapshots", () -> {
+            Bill bill = new Bill("BILL-S1", "APT-S1", "PAT-S1", "DOC-S1", 500.0);
+            bill.setLabCharges(100.0);
+            BillSummary summary = new BillSummary("PAT-S1", "Patient", List.of(bill));
+            double snapshotAmount = summary.getBills().get(0).totalAmount();
+            bill.setConsultationFee(900.0);
+            boolean listImmutable = false;
+            try {
+                summary.getBills().clear();
+            } catch (UnsupportedOperationException expected) {
+                listImmutable = true;
+            }
+            return listImmutable && summary.getBills().size() == 1
+                    && bill.hasAmountDue()
+                    && summary.getBills().get(0).totalAmount() == snapshotAmount
+                    && summary.getTotalAmount() == snapshotAmount;
+        });
+    }
+
+    private static void testBillSerializationKeepsStrategy() {
+        test("Bill serialization preserves billing strategy", () -> {
+            Path file = Files.createTempFile("meditrack-bill-test", ".ser");
+            try {
+                DataStore<Bill> source = new DataStore<>();
+                Bill bill = new Bill("BILL-SERIAL-1", "APT-S1", "PAT-S1", "DOC-S1", 500.0);
+                bill.setBillingStrategy(new BillingStrategies.StandardBillingStrategy());
+                bill.setLabCharges(100.0);
+                double expected = bill.getTotalAmount();
+                source.add(bill);
+                source.serialize(file.toString());
+
+                DataStore<Bill> restored = new DataStore<>();
+                restored.deserialize(file.toString());
+                Bill restoredBill = restored.findById(bill.getId()).orElseThrow();
+                restoredBill.setMedicineCharges(50.0);
+                return restoredBill.getBillingStrategy() != null
+                        && restoredBill.getTotalAmount() > expected;
+            } finally {
+                Files.deleteIfExists(file);
+            }
         });
     }
 
@@ -279,9 +495,22 @@ public class TestRunner {
     private static void testIdGenerator() {
         test("Doctor ID Generation", () -> {
             IdGenerator.resetCounters();
+            Doctor importedDoctor = new Doctor("DOC-IMPORTED", "Imported", "imported@example.com",
+                    "9876543210", "Address", "General", "LIC-I", 1);
+            Doctor persistedDoctor = new Doctor("DOC1234", "Persisted", "persisted@example.com",
+                    "9876543210", "Address", "General", "LIC-P", 5);
+            IdGenerator.synchronizeCounters(
+                    List.of(importedDoctor, persistedDoctor), List.of(), List.of(), List.of());
             String id = IdGenerator.generateDoctorId();
-            return id.startsWith("DOC") && id.length() > 3;
+            IdGenerator.resetCounters();
+            return id.equals("DOC1235");
         });
+    }
+
+    private static void testSingletonInitialization() {
+        test("Eager and lazy singleton initialization", () ->
+                EagerAppConfig.getInstance() == EagerAppConfig.getInstance()
+                        && AppConfig.getInstance() == AppConfig.getInstance());
     }
 
     private static void testDateUtil() {

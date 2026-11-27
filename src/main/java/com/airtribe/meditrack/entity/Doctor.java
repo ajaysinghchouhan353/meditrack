@@ -92,8 +92,8 @@ public class Doctor extends Person {
     @Override
     public String toString() {
         return "Doctor{" +
-                "id='" + id + '\'' +
-                ", name='" + name + '\'' +
+                "id='" + getId() + '\'' +
+                ", name='" + getName() + '\'' +
                 ", specialty=" + specialty.getName() + " (" + specialty.getDescription() + ")" +
                 ", licenseNumber='" + licenseNumber + '\'' +
                 ", yearsOfExperience=" + yearsOfExperience +

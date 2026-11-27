@@ -3,6 +3,7 @@ package com.airtribe.meditrack.service;
 import com.airtribe.meditrack.entity.Patient;
 import com.airtribe.meditrack.exception.InvalidDataException;
 import com.airtribe.meditrack.util.DataStore;
+import com.airtribe.meditrack.util.EntityComparators;
 import com.airtribe.meditrack.util.IdGenerator;
 import com.airtribe.meditrack.util.Validator;
 import org.slf4j.Logger;
@@ -40,6 +41,7 @@ public class PatientService {
             throws InvalidDataException {
         logger.debug("Registering patient: name={}, email={}, gender={}, bloodGroup={}", name, email, gender, bloodGroup);
         validatePatientData(name, email, phoneNumber, gender, bloodGroup);
+        Validator.validateOrThrow(dateOfBirth != null, "Patient date of birth cannot be null");
 
         String patientId = IdGenerator.generatePatientId();
         Patient patient = new Patient(patientId, name, email, phoneNumber, address,
@@ -93,7 +95,9 @@ public class PatientService {
      * @return list of all patients
      */
     public List<Patient> getAllPatients() {
-        return patientStore.getAll();
+        return patientStore.getAll().stream()
+                .sorted(EntityComparators.PATIENTS_BY_NAME)
+                .toList();
     }
 
     /**
@@ -121,7 +125,9 @@ public class PatientService {
      */
     public List<Patient> searchPatientByName(String name) {
         return patientStore.filter(patient -> patient.getName() != null
-                && patient.getName().toLowerCase().contains(name.toLowerCase()));
+                && patient.getName().toLowerCase().contains(name.toLowerCase())).stream()
+                .sorted(EntityComparators.PATIENTS_BY_NAME)
+                .toList();
     }
 
     /**
@@ -141,8 +147,13 @@ public class PatientService {
      * @return true if updated, false otherwise
      */
     public boolean updatePatient(String patientId, Patient patient) throws InvalidDataException {
+        Validator.validateOrThrow(patient != null, "Patient cannot be null");
         validatePatientData(patient.getName(), patient.getEmail(), patient.getPhoneNumber(),
                 patient.getGender(), patient.getBloodGroup());
+        Validator.validateOrThrow(patient.getDateOfBirth() != null,
+                "Patient date of birth cannot be null");
+        Validator.validateOrThrow(patient.getId().equals(patientId),
+                "Updated patient ID must match the requested ID");
         return patientStore.update(patientId, patient);
     }
 

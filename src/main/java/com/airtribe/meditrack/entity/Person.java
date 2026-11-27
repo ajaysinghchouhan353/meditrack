@@ -9,10 +9,10 @@ import com.airtribe.meditrack.interfaces.Searchable;
 public abstract class Person extends MedicalEntity implements Searchable, Serializable {
     private static final long serialVersionUID = 1L;
 
-    protected String name;
-    protected String email;
-    protected String phoneNumber;
-    protected String address;
+    private String name;
+    private String email;
+    private String phoneNumber;
+    private String address;
 
     public Person(String id, String name, String email, String phoneNumber, String address) {
         super(id);
@@ -57,7 +57,7 @@ public abstract class Person extends MedicalEntity implements Searchable, Serial
     @Override
     public String toString() {
         return "Person{" +
-                "id='" + id + '\'' +
+                "id='" + getId() + '\'' +
                 ", name='" + name + '\'' +
                 ", email='" + email + '\'' +
                 ", phoneNumber='" + phoneNumber + '\'' +

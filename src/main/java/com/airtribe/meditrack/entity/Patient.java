@@ -1,6 +1,11 @@
 package com.airtribe.meditrack.entity;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Patient entity with cloning support (deep copy).
@@ -14,6 +19,7 @@ public class Patient extends Person implements Cloneable {
     private String gender;
     private String bloodGroup;
     private String medicalHistory;
+    private List<String> medicalHistoryEntries = new ArrayList<>();
 
     public Patient(String id, String name, String email, String phoneNumber, String address,
                    LocalDate dateOfBirth, String gender, String bloodGroup) {
@@ -56,9 +62,21 @@ public class Patient extends Person implements Cloneable {
         this.medicalHistory = medicalHistory;
     }
 
+    public List<String> getMedicalHistoryEntries() {
+        return List.copyOf(medicalHistoryEntries);
+    }
+
+    public void setMedicalHistoryEntries(List<String> entries) {
+        medicalHistoryEntries = new ArrayList<>(Objects.requireNonNull(entries, "entries"));
+    }
+
+    public void addMedicalHistoryEntry(String entry) {
+        medicalHistoryEntries.add(Objects.requireNonNull(entry, "entry"));
+    }
+
     /**
      * Create a shallow copy of patient.
-     * Same as Object.clone() - references are shared.
+     * Shares the mutable medical-history entry list with the source.
      * @return a shallow copy
      */
     public Patient shallowCopy() {
@@ -73,12 +91,13 @@ public class Patient extends Person implements Cloneable {
             bloodGroup
         );
         copy.medicalHistory = medicalHistory;
+        copy.medicalHistoryEntries = medicalHistoryEntries;
         return copy;
     }
 
     /**
      * Create a deep copy of patient.
-     * All nested objects (LocalDate, String) are independently copied.
+     * Copies the mutable medical-history entry list.
      * @return a deep copy of this patient
      */
     @Override
@@ -93,7 +112,8 @@ public class Patient extends Person implements Cloneable {
             gender,
             bloodGroup
         );
-        cloned.medicalHistory = new String(this.medicalHistory);
+        cloned.medicalHistory = this.medicalHistory;
+        cloned.medicalHistoryEntries = new ArrayList<>(medicalHistoryEntries);
         return cloned;
     }
 
@@ -105,28 +125,36 @@ public class Patient extends Person implements Cloneable {
      */
     public static Patient deepCopy(Patient source) {
         Patient copy = new Patient(
-            source.id,
-            new String(source.name),
-            new String(source.email),
-            new String(source.phoneNumber),
-            new String(source.address),
+            source.getId(),
+            source.getName(),
+            source.getEmail(),
+            source.getPhoneNumber(),
+            source.getAddress(),
             source.dateOfBirth,  // LocalDate is immutable, safe to share
-            new String(source.gender),
-            new String(source.bloodGroup)
+            source.gender,
+            source.bloodGroup
         );
-        copy.medicalHistory = new String(source.medicalHistory);
+        copy.medicalHistory = source.medicalHistory;
+        copy.medicalHistoryEntries = new ArrayList<>(source.medicalHistoryEntries);
         return copy;
     }
 
     @Override
     public String toString() {
         return "Patient{" +
-                "id='" + id + '\'' +
-                ", name='" + name + '\'' +
+                "id='" + getId() + '\'' +
+                ", name='" + getName() + '\'' +
                 ", dateOfBirth=" + dateOfBirth +
                 ", gender='" + gender + '\'' +
                 ", bloodGroup='" + bloodGroup + '\'' +
                 ", medicalHistory='" + medicalHistory + '\'' +
                 '}';
+    }
+
+    private void readObject(ObjectInputStream input) throws IOException, ClassNotFoundException {
+        input.defaultReadObject();
+        if (medicalHistoryEntries == null) {
+            medicalHistoryEntries = new ArrayList<>();
+        }
     }
 }

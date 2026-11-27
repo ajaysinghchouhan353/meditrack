@@ -5,6 +5,7 @@ import com.airtribe.meditrack.interfaces.Searchable;
 import com.airtribe.meditrack.interfaces.BillingStrategy;
 import java.io.Serializable;
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
  * Bill entity with Strategy pattern implementation.
@@ -13,7 +14,7 @@ import java.time.LocalDate;
 public class Bill implements Searchable, Payable, Serializable {
     private static final long serialVersionUID = 1L;
 
-    private String id;
+    private final String id;
     private String appointmentId;
     private String patientId;
     private String doctorId;
@@ -23,7 +24,7 @@ public class Bill implements Searchable, Payable, Serializable {
     private double totalAmount;
     private LocalDate billDate;
     private boolean paid;
-    private transient BillingStrategy billingStrategy;  // Strategy object
+    private BillingStrategy billingStrategy;
 
     public Bill(String id, String appointmentId, String patientId, String doctorId,
                 double consultationFee) {
@@ -36,17 +37,13 @@ public class Bill implements Searchable, Payable, Serializable {
         this.medicineCharges = 0.0;
         this.billDate = LocalDate.now();
         this.paid = false;
-        this.billingStrategy = null;  // Will use default calculation
+        this.billingStrategy = null;
         calculateTotalAmount();
     }
 
     @Override
     public String getId() {
         return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
     }
 
     public String getAppointmentId() {
@@ -126,13 +123,18 @@ public class Bill implements Searchable, Payable, Serializable {
         return totalAmount;
     }
 
+    public double generateBill() {
+        calculateTotalAmount();
+        return totalAmount;
+    }
+
     /**
      * Calculate total amount using strategy or default calculation.
      */
     private void calculateTotalAmount() {
         if (billingStrategy != null) {
             // Use strategy pattern to calculate amount
-            this.totalAmount = billingStrategy.calculateAmount(this);
+            this.totalAmount = billingStrategy.generateBill(this);
         } else {
             // Default calculation (no tax, just sum of all charges)
             this.totalAmount = consultationFee + labCharges + medicineCharges;
@@ -170,5 +172,22 @@ public class Bill implements Searchable, Payable, Serializable {
                 ", paid=" + paid +
                 (billingStrategy != null ? ", strategy='" + billingStrategy.getStrategyName() + "'" : "") +
                 '}';
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (other == null || getClass() != other.getClass()) {
+            return false;
+        }
+        Bill that = (Bill) other;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getClass(), id);
     }
 }
